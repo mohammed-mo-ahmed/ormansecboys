@@ -106,6 +106,7 @@ export const StudentsTable = ({ students, locale, initialFilters = {} }: Props) 
       [ts('nationalId')]: s.nationalId ?? '',
       [ts('phone')]: s.phone ?? '',
       [ts('parentPhone')]: s.parentPhone ?? '',
+      [ts('secondLang')]: s.secondLang ? ts(`secondLangs.${s.secondLang}`) : '',
       [ts('studentType')]: s.studentType ?? '',
     }));
 
