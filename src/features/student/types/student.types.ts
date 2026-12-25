@@ -28,6 +28,9 @@ export interface StudentProfile {
   grade: Grade;
   classroom: string | null;
   seatNumber: string | null;
+  committee?: string | null;
+  religion?: string | null;
+  secondLanguage?: string | null;
   branch: Branch | null; // grade3
   studentType: StudentType | null;
   secondLang: SecondLang | null;

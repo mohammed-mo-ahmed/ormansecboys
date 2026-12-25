@@ -72,23 +72,57 @@ function parseWorkbook(buffer: Buffer): ExamRosterRow[] {
   return students;
 }
 
-async function replaceRoster(students: ExamRosterRow[]): Promise<void> {
-  const db = getDb();
-  const collection = db.collection('examRoster');
-  const current = await collection.get();
-  const incomingIds = new Set(students.map((student) => student.seatNumber));
-  const stale = current.docs.filter((doc) => !incomingIds.has(doc.id));
+function normalizeSecondLanguage(value: string): 'german' | 'french' | 'italian' | 'spanish' | null {
+  const language = value.toLowerCase();
+  if (language.includes('فرن') || language.includes('french')) return 'french';
+  if (language.includes('ألمان') || language.includes('المان') || language.includes('german')) return 'german';
+  if (language.includes('إيط') || language.includes('ايط') || language.includes('italian')) return 'italian';
+  if (language.includes('إسب') || language.includes('اسب') || language.includes('spanish')) return 'spanish';
+  return null;
+}
 
-  for (let start = 0; start < students.length; start += 400) {
-    const batch = db.batch();
-    for (const student of students.slice(start, start + 400)) {
-      batch.set(collection.doc(student.seatNumber), student);
-    }
-    await batch.commit();
+async function importIntoStudents(roster: ExamRosterRow[]): Promise<void> {
+  const db = getDb();
+  const collection = db.collection('students');
+  const existing = await collection.where('grade', '==', 'grade1').get();
+  const bySeatNumber = new Map<string, (typeof existing.docs)[number]>();
+  for (const doc of existing.docs) {
+    const seatNumber = String(doc.data().seatNumber ?? '').trim();
+    if (seatNumber && !bySeatNumber.has(seatNumber)) bySeatNumber.set(seatNumber, doc);
   }
-  for (let start = 0; start < stale.length; start += 400) {
+
+  const now = Date.now();
+  for (let start = 0; start < roster.length; start += 400) {
     const batch = db.batch();
-    for (const doc of stale.slice(start, start + 400)) batch.delete(doc.ref);
+    for (const student of roster.slice(start, start + 400)) {
+      const previous = bySeatNumber.get(student.seatNumber);
+      const old = previous?.data() ?? {};
+      const reference = previous?.ref ?? collection.doc();
+      batch.set(reference, {
+        nationalId: String(old.nationalId ?? ''),
+        code: old.code ?? null,
+        name: student.name,
+        grade: 'grade1',
+        classroom: old.classroom ?? null,
+        seatNumber: student.seatNumber,
+        committee: student.committee,
+        religion: student.religion,
+        branch: old.branch ?? null,
+        studentType: old.studentType ?? null,
+        secondLang: normalizeSecondLanguage(student.secondLanguage) ?? old.secondLang ?? null,
+        secondLanguage: student.secondLanguage,
+        phone: old.phone ?? null,
+        parentPhone: old.parentPhone ?? null,
+        path: old.path ?? null,
+        specialtySubject: old.specialtySubject ?? null,
+        pathConfirmedAt: old.pathConfirmedAt ?? null,
+        pathChosenAt: old.pathChosenAt ?? null,
+        total: old.total ?? null,
+        nameSearch: student.nameSearch,
+        createdAt: old.createdAt ?? now,
+        updatedAt: now,
+      });
+    }
     await batch.commit();
   }
 }
@@ -106,11 +140,54 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'حجم الملف أكبر من المسموح (5 ميجابايت).' }, { status: 413 });
   }
 
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return NextResponse.json({ error: 'تعذر قراءة بيانات الطلب.' }, { status: 400 });
+  }
+
+  const mode = form.get('mode');
+  if (mode === 'migrate-existing') {
+    try {
+      const snapshot = await getDb().collection('examRoster').get();
+      if (snapshot.empty) {
+        return NextResponse.json({ error: 'لا يوجد كشف محفوظ لنقله.' }, { status: 404 });
+      }
+
+      const students = snapshot.docs.map((doc): ExamRosterRow => {
+        const data = doc.data();
+        const name = String(data.name ?? '').replace(/\s+/g, ' ').trim();
+        const seatNumber = String(data.seatNumber ?? '').trim();
+        const committee = String(data.committee ?? '').trim();
+        const religion = String(data.religion ?? '').trim();
+        const secondLanguage = String(data.secondLanguage ?? '').trim();
+        if (!name || !/^\d{1,8}$/.test(seatNumber) || !/^\d{1,4}$/.test(committee)
+          || !religion || !secondLanguage) {
+          throw new Error('يوجد سجل محفوظ غير مكتمل؛ لم يتم نقل الكشف.');
+        }
+        return { name, seatNumber, committee, religion, secondLanguage, nameSearch: normalizeName(name) };
+      });
+      if (new Set(students.map((student) => student.seatNumber)).size !== students.length) {
+        return NextResponse.json({ error: 'يوجد تكرار في أرقام الجلوس بالكشف المحفوظ.' }, { status: 400 });
+      }
+
+      await importIntoStudents(students);
+      return NextResponse.json({ count: students.length, imported: true }, {
+        headers: { 'Cache-Control': 'no-store, max-age=0' },
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('غير مكتمل')) {
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      console.error('Saved exam roster migration failed:', error);
+      return NextResponse.json({ error: 'تعذر نقل الكشف المحفوظ إلى ملفات الطلاب الأساسية.' }, { status: 503 });
+    }
+  }
+
   let students: ExamRosterRow[];
   try {
-    const form = await request.formData();
     const file = form.get('file');
-    const mode = form.get('mode');
     if (!(file instanceof File) || !file.name.toLowerCase().endsWith('.xlsx')) {
       return NextResponse.json({ error: 'اختر ملف Excel بصيغة .xlsx.' }, { status: 400 });
     }
@@ -132,7 +209,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await replaceRoster(students);
+    await importIntoStudents(students);
     return NextResponse.json({ count: students.length, imported: true }, {
       headers: { 'Cache-Control': 'no-store, max-age=0' },
     });
