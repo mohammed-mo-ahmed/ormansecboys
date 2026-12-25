@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "seed": "tsx scripts/seed-students.ts",
     "seed:exam-roster": "tsx scripts/seed-exam-roster.ts",
+    "prebuild": "npm run generate:exam-roster-fallback",
     "generate:exam-roster-fallback": "tsx scripts/generate-exam-roster-fallback.ts",
     "gallery:thumbs": "tsx scripts/build-gallery-thumbs.ts"
   },
