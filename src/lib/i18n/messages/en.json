@@ -423,6 +423,6 @@
       "followUs": "Follow the Student Union page on",
       "facebook": "Facebook"
     }
-  }
+  },
+  "examRoster": { "meta": { "title": "Exam committees - Al-Orman School", "description": "Search your name to find your exam seat number and committee." } }
 }
-
