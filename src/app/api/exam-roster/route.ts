@@ -60,6 +60,7 @@ export async function GET(request: NextRequest) {
         headers: {
           'Cache-Control': 'no-store, max-age=0',
           'X-Content-Type-Options': 'nosniff',
+          'X-Roster-Source': 'workbook-fallback',
         },
       });
     } catch (fallbackError) {
