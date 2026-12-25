@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, ShieldCheck, Upload } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Database, FileSpreadsheet, LoaderCircle, ShieldCheck, Upload } from 'lucide-react';
 
 type Props = { locale: string };
 type Result = { count?: number; error?: string; imported?: boolean };
@@ -9,7 +9,7 @@ type Result = { count?: number; error?: string; imported?: boolean };
 const text = {
   ar: {
     title: 'استيراد كشف لجان الامتحانات',
-    intro: 'ارفع ملف الكشف بصيغة Excel لمزامنة بيانات لجان الامتحانات في Firebase.',
+    intro: 'ارفع ملف الكشف لإضافة الطلاب إلى ملفات الطلاب الأساسية كطلاب في الصف الأول الثانوي.',
     chooseFile: 'اختر ملف الكشف (.xlsx)',
     preview: 'فحص الملف',
     checking: 'جارٍ فحص الملف…',
@@ -17,15 +17,19 @@ const text = {
     commit: 'تأكيد الاستيراد إلى Firebase',
     importing: 'جارٍ الاستيراد…',
     success: 'تم استيراد السجلات بنجاح.',
+    migrateSaved: 'نقل الكشف المحفوظ إلى ملفات الطلاب الأساسية',
+    migrating: 'جارٍ نقل الكشف المحفوظ…',
+    migrationInfo: 'لو كنت رفعت الكشف قبل كده، انقله مباشرةً من Firebase بدل إعادة رفع الملف.',
+    migrationConfirm: 'سيتم نقل الكشف المحفوظ إلى ملفات الصف الأول ومطابقة السجلات برقم الجلوس، دون حذف سجلات الطلاب الأخرى. هل تريد المتابعة؟',
     error: 'تعذر فحص الملف. تأكد من اختيار كشف صحيح.',
     warningTitle: 'قبل التأكيد',
-    warning: 'سيتم استبدال بيانات مجموعة examRoster بالكشف الجديد. تُنقل فقط الأسماء وأرقام الجلوس واللجان والديانة واللغة الثانية؛ ولا تُنقل الملاحظات أو التوقيعات.',
+    warning: 'سيُضاف الطلاب إلى ملفات الطلاب الأساسية أو تُحدّث سجلاتهم المطابقة برقم الجلوس، ولن تُحذف سجلات باقي الطلاب. الحقول غير الموجودة في الكشف ستظل فارغة، وتُنقل الأسماء وأرقام الجلوس واللجان والديانة واللغة الثانية فقط؛ ولا تُنقل الملاحظات أو التوقيعات.',
     privacy: 'هذه الأداة متاحة لمسؤولي المدرسة المسجلين فقط. ارفع الكشف الرسمي على اتصال آمن، ولا تشارك رابط لوحة الإدارة.',
     needFile: 'اختر ملف Excel أولًا.',
   },
   en: {
     title: 'Import exam committee roster',
-    intro: 'Upload the Excel roster to synchronize exam committee records in Firebase.',
+    intro: 'Upload the roster to add these students to the primary student records as first-grade students.',
     chooseFile: 'Choose roster file (.xlsx)',
     preview: 'Validate file',
     checking: 'Validating file…',
@@ -33,9 +37,13 @@ const text = {
     commit: 'Confirm import to Firebase',
     importing: 'Importing…',
     success: 'Roster records were imported successfully.',
+    migrateSaved: 'Move saved roster to primary student records',
+    migrating: 'Moving saved roster…',
+    migrationInfo: 'If you uploaded the roster earlier, move it directly from Firebase instead of uploading the workbook again.',
+    migrationConfirm: 'The saved roster will be moved into first-grade records and matched by seat number. Other student records will not be deleted. Continue?',
     error: 'Could not validate the file. Check that it is a valid roster.',
     warningTitle: 'Before confirming',
-    warning: 'The examRoster collection will be replaced by this roster. Only names, seat numbers, committees, religion, and second language are imported; notes and signatures are excluded.',
+    warning: 'Students will be added to the primary student records or updated by matching seat number. Other student records will not be deleted. Fields missing from the roster remain blank; only names, seat numbers, committees, religion, and second language are imported. Notes and signatures are excluded.',
     privacy: 'This tool is available only to signed-in school administrators. Upload the official roster over a secure connection and do not share the admin link.',
     needFile: 'Choose an Excel file first.',
   },
@@ -49,18 +57,20 @@ export default function ExamRosterImport({ locale }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
-  async function send(mode: 'preview' | 'commit') {
-    if (!file) {
+  async function send(mode: 'preview' | 'commit' | 'migrate-existing') {
+    const migratingExisting = mode === 'migrate-existing';
+    if (!migratingExisting && !file) {
       setMessage({ kind: 'error', text: t.needFile });
       return;
     }
     if (mode === 'commit' && !window.confirm(`${t.warningTitle}\n\n${t.warning}`)) return;
+    if (migratingExisting && !window.confirm(t.migrationConfirm)) return;
 
     setBusy(true);
     setMessage(null);
     try {
       const body = new FormData();
-      body.set('file', file);
+      if (!migratingExisting && file) body.set('file', file);
       body.set('mode', mode);
       const response = await fetch('/api/admin/exam-roster-import', {
         method: 'POST',
@@ -73,9 +83,11 @@ export default function ExamRosterImport({ locale }: Props) {
         setValidatedCount(result.count ?? 0);
       } else {
         setValidatedCount(null);
-        setFile(null);
-        const input = document.getElementById('exam-roster-file') as HTMLInputElement | null;
-        if (input) input.value = '';
+        if (mode === 'commit') {
+          setFile(null);
+          const input = document.getElementById('exam-roster-file') as HTMLInputElement | null;
+          if (input) input.value = '';
+        }
         setMessage({ kind: 'success', text: `${result.count ?? 0} — ${t.success}` });
       }
     } catch (error) {
@@ -131,6 +143,19 @@ export default function ExamRosterImport({ locale }: Props) {
             </button>
           </div>
         )}
+
+        <div className="mt-5 border-t border-slate-100 pt-5">
+          <p className="mb-3 text-sm leading-6 text-slate-600">{t.migrationInfo}</p>
+          <button
+            type="button"
+            onClick={() => void send('migrate-existing')}
+            disabled={busy}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-bold text-blue-900 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
+            {busy ? t.migrating : t.migrateSaved}
+          </button>
+        </div>
 
         {message && (
           <p role="status" className={`mt-5 flex items-start gap-2 rounded-xl p-4 text-sm leading-6 ${message.kind === 'success' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>

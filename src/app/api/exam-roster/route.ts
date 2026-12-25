@@ -29,26 +29,39 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    // Search only primary student records in grade one; the other grades are
+    // never considered by this public exam-roster lookup.
     const snapshot = await getDb()
-      .collection('examRoster')
-      .where('nameSearch', '>=', query)
-      .where('nameSearch', '<=', `${query}\uf8ff`)
-      .orderBy('nameSearch')
-      .limit(8)
+      .collection('students')
+      .where('grade', '==', 'grade1')
       .get();
 
     // Whitelist the fields the school approved for the student roster page.
     const students = snapshot.docs.map((doc) => {
       const data = doc.data();
+      const name = String(data.name ?? '');
+      const nameSearch = String(data.nameSearch ?? normalizeName(name));
       return {
         id: doc.id,
-        name: String(data.name ?? ''),
+        name,
         seatNumber: String(data.seatNumber ?? ''),
         committee: String(data.committee ?? ''),
         secondLanguage: String(data.secondLanguage ?? ''),
         religion: String(data.religion ?? ''),
+        nameSearch,
       };
-    });
+    })
+      .filter((student) => student.nameSearch.startsWith(query))
+      .sort((a, b) => a.nameSearch.localeCompare(b.nameSearch, 'ar'))
+      .slice(0, 8)
+      .map((student) => ({
+        id: student.id,
+        name: student.name,
+        seatNumber: student.seatNumber,
+        committee: student.committee,
+        secondLanguage: student.secondLanguage,
+        religion: student.religion,
+      }));
 
     return NextResponse.json({ students }, {
       headers: {
