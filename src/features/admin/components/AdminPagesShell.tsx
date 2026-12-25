@@ -2,7 +2,7 @@
 // src/features/admin/components/AdminPagesShell.tsx
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { LogOut, LayoutDashboard, Users } from 'lucide-react';
+import { LogOut, LayoutDashboard, Upload, Users } from 'lucide-react';
 
 interface Props {
   locale: string;
@@ -32,6 +32,9 @@ export const AdminPagesShell = ({ locale, children }: Props) => {
               </Link>
               <Link href={`/${locale}/teacher-login/admin/students`} className="text-white/80 hover:text-white transition-colors flex items-center gap-1.5">
                 <Users className="w-4 h-4" />{t('students')}
+              </Link>
+              <Link href={`/${locale}/teacher-login/admin/exam-roster`} className="text-white/80 hover:text-white transition-colors flex items-center gap-1.5">
+                <Upload className="w-4 h-4" />{t('rosterImport')}
               </Link>
             </nav>
           </div>
