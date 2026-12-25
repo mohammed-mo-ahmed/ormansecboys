@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ormansecboys.vercel.app',
   },
+
+  outputFileTracingIncludes: {
+    '/api/exam-roster': ['./temporary-private-backup/exam-roster.xlsx'],
+  },
 };
 
 export default withNextIntl(nextConfig);
