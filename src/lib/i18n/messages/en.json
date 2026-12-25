@@ -355,6 +355,7 @@
       "branches3": "Third Grade Branches"
     },
     "students": "Students",
+    "rosterImport": "Import Exam Roster",
     "search": "Search by name, code or seat no...",
     "filterGrade": "Grade",
     "filterPath": "Path",
@@ -423,6 +424,6 @@
       "followUs": "Follow the Student Union page on",
       "facebook": "Facebook"
     }
-  }
+  },
+  "examRoster": { "meta": { "title": "Exam committees - Al-Orman School", "description": "Search your name to find your exam seat number and committee." } }
 }
-

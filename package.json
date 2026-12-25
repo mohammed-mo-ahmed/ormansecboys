@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "seed": "tsx scripts/seed-students.ts",
+    "seed:exam-roster": "tsx scripts/seed-exam-roster.ts",
     "gallery:thumbs": "tsx scripts/build-gallery-thumbs.ts"
   },
   "dependencies": {
