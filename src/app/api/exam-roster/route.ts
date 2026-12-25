@@ -22,14 +22,12 @@ export async function GET(request: NextRequest) {
 
   try {
     // The exam roster importer adds nameSearch only to its grade-one records.
-    // Use the single-field index so each lookup reads at most eight matches
-    // instead of scanning every grade-one student for each keystroke.
+    // Return every name that starts with the normalized query.
     const snapshot = await getDb()
       .collection('students')
       .where('nameSearch', '>=', query)
       .where('nameSearch', '<=', `${query}\uf8ff`)
       .orderBy('nameSearch')
-      .limit(8)
       .get();
 
     // Whitelist the fields the school approved for the student roster page.

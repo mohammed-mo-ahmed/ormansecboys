@@ -25,11 +25,10 @@ export function normalizeExamRosterName(value: string): string {
     .trim();
 }
 
-export function searchExamRosterFallback(query: string, limit = 8): ExamRosterStudent[] {
+export function searchExamRosterFallback(query: string): ExamRosterStudent[] {
   const normalizedQuery = normalizeExamRosterName(query);
   return (fallbackData as WorkbookStudent[])
-    .filter((student) => student.nameSearch.includes(normalizedQuery))
-    .slice(0, limit)
+    .filter((student) => student.nameSearch.startsWith(normalizedQuery))
     .map(({ id, name, seatNumber, committee, secondLanguage, religion }) => ({
       id,
       name,
