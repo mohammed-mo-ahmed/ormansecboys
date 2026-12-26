@@ -1,4 +1,7 @@
 import fallbackData from './fallback-data.json';
+import { normalizeExamRosterName } from './normalize-name';
+
+export { normalizeExamRosterName } from './normalize-name';
 
 export type ExamRosterStudent = {
   id: string;
@@ -12,18 +15,6 @@ export type ExamRosterStudent = {
 type WorkbookStudent = ExamRosterStudent & {
   nameSearch: string;
 };
-
-export function normalizeExamRosterName(value: string): string {
-  return value
-    .normalize('NFKC')
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ؤ/g, 'و')
-    .replace(/ئ/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 export function searchExamRosterFallback(query: string): ExamRosterStudent[] {
   const normalizedQuery = normalizeExamRosterName(query);

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/firebase/admin';
 import {
-  normalizeExamRosterName,
   searchExamRosterFallback,
 } from '@/lib/exam-roster/workbook-fallback';
+import { normalizeExamRosterName } from '@/lib/exam-roster/normalize-name';
 
 export const runtime = 'nodejs';
 
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
       .get();
 
     // Whitelist the fields the school approved for the student roster page.
-    const students = snapshot.docs.filter((doc) => doc.data().grade === 'grade1').map((doc) => {
+    const firebaseStudents = snapshot.docs.filter((doc) => doc.data().grade === 'grade1').map((doc) => {
       const data = doc.data();
       const name = String(data.name ?? '');
       return {
@@ -43,6 +43,13 @@ export async function GET(request: NextRequest) {
         religion: String(data.religion ?? ''),
       };
     });
+    const studentsBySeat = new Map(
+      searchExamRosterFallback(query).map((student) => [student.seatNumber, student]),
+    );
+    for (const student of firebaseStudents) {
+      studentsBySeat.set(student.seatNumber, student);
+    }
+    const students = [...studentsBySeat.values()];
 
     return NextResponse.json({ students }, {
       headers: {
