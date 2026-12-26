@@ -3,24 +3,13 @@
 import 'dotenv/config';
 import * as XLSX from 'xlsx';
 import { getDb } from '../src/lib/firebase/admin';
+import { normalizeExamRosterName } from '../src/lib/exam-roster/normalize-name';
 
 const fileIndex = process.argv.indexOf('--file');
 const filePath = fileIndex >= 0 ? process.argv[fileIndex + 1] : undefined;
 const dryRun = process.argv.includes('--dry-run');
 if (typeof filePath !== 'string' || !filePath) {
   throw new Error('Pass the workbook path with --file "path/to/roster.xlsx".');
-}
-
-function normalizeName(value: string): string {
-  return value
-    .normalize('NFKC')
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ؤ/g, 'و')
-    .replace(/ئ/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 async function main() {
@@ -42,7 +31,14 @@ async function main() {
       throw new Error(`Seat number or committee is not numeric at worksheet data row ${index + 2}.`);
     }
     // Signature / notes are intentionally excluded; only approved roster fields are stored.
-    return { name, seatNumber, committee, secondLanguage, religion, nameSearch: normalizeName(name) };
+    return {
+      name,
+      seatNumber,
+      committee,
+      secondLanguage,
+      religion,
+      nameSearch: normalizeExamRosterName(name),
+    };
   });
 
   const seatNumbers = new Set(students.map((student) => student.seatNumber));

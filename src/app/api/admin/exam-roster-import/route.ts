@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { getDb } from '@/lib/firebase/admin';
 import { isAdminFromRequest, isTrustedOrigin } from '@/lib/auth/session';
+import { normalizeExamRosterName } from '@/lib/exam-roster/normalize-name';
 
 export const runtime = 'nodejs';
 
@@ -16,18 +17,6 @@ type ExamRosterRow = {
   secondLanguage: string;
   nameSearch: string;
 };
-
-function normalizeName(value: string): string {
-  return value
-    .normalize('NFKC')
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ؤ/g, 'و')
-    .replace(/ئ/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 function parseWorkbook(buffer: Buffer): ExamRosterRow[] {
   const workbook = XLSX.read(buffer, { type: 'buffer' });
@@ -62,7 +51,7 @@ function parseWorkbook(buffer: Buffer): ExamRosterRow[] {
       committee,
       religion,
       secondLanguage,
-      nameSearch: normalizeName(name),
+      nameSearch: normalizeExamRosterName(name),
     };
   });
 
@@ -166,7 +155,14 @@ export async function POST(request: NextRequest) {
           || !religion || !secondLanguage) {
           throw new Error('يوجد سجل محفوظ غير مكتمل؛ لم يتم نقل الكشف.');
         }
-        return { name, seatNumber, committee, religion, secondLanguage, nameSearch: normalizeName(name) };
+        return {
+          name,
+          seatNumber,
+          committee,
+          religion,
+          secondLanguage,
+          nameSearch: normalizeExamRosterName(name),
+        };
       });
       if (new Set(students.map((student) => student.seatNumber)).size !== students.length) {
         return NextResponse.json({ error: 'يوجد تكرار في أرقام الجلوس بالكشف المحفوظ.' }, { status: 400 });

@@ -1,21 +1,10 @@
 import * as XLSX from 'xlsx';
 import fs from 'node:fs';
 import path from 'node:path';
+import { normalizeExamRosterName } from '../src/lib/exam-roster/normalize-name';
 
 const workbookPath = path.join(process.cwd(), 'temporary-private-backup', 'exam-roster.xlsx');
 const outputPath = path.join(process.cwd(), 'src', 'lib', 'exam-roster', 'fallback-data.json');
-
-function normalizeName(value: string): string {
-  return value
-    .normalize('NFKC')
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ؤ/g, 'و')
-    .replace(/ئ/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 const workbook = XLSX.readFile(workbookPath);
 const sheetName = workbook.SheetNames.find((name) =>
@@ -70,7 +59,7 @@ const students = rows.flatMap((row) => {
     committee,
     secondLanguage,
     religion,
-    nameSearch: normalizeName(name),
+    nameSearch: normalizeExamRosterName(name),
   }];
 });
 
