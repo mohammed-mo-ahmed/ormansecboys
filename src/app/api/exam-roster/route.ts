@@ -1,8 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/firebase/admin';
-import {
-  searchExamRosterFallback,
-} from '@/lib/exam-roster/workbook-fallback';
 import { normalizeExamRosterName } from '@/lib/exam-roster/normalize-name';
 
 export const runtime = 'nodejs';
@@ -21,8 +18,6 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // The exam roster importer adds nameSearch only to its grade-one records.
-    // Return every name that starts with the normalized query.
     const snapshot = await getDb()
       .collection('students')
       .where('nameSearch', '>=', query)
@@ -30,26 +25,20 @@ export async function GET(request: NextRequest) {
       .orderBy('nameSearch')
       .get();
 
-    // Whitelist the fields the school approved for the student roster page.
-    const firebaseStudents = snapshot.docs.filter((doc) => doc.data().grade === 'grade1').map((doc) => {
-      const data = doc.data();
-      const name = String(data.name ?? '');
-      return {
-        id: doc.id,
-        name,
-        seatNumber: String(data.seatNumber ?? ''),
-        committee: String(data.committee ?? ''),
-        secondLanguage: String(data.secondLanguage ?? ''),
-        religion: String(data.religion ?? ''),
-      };
-    });
-    const studentsBySeat = new Map(
-      searchExamRosterFallback(query).map((student) => [student.seatNumber, student]),
-    );
-    for (const student of firebaseStudents) {
-      studentsBySeat.set(student.seatNumber, student);
-    }
-    const students = [...studentsBySeat.values()];
+    // Return only the fields approved for the public student roster page.
+    const students = snapshot.docs
+      .filter((doc) => doc.data().grade === 'grade1')
+      .map((doc) => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          name: String(data.name ?? ''),
+          seatNumber: String(data.seatNumber ?? ''),
+          committee: String(data.committee ?? ''),
+          secondLanguage: String(data.secondLanguage ?? ''),
+          religion: String(data.religion ?? ''),
+        };
+      });
 
     return NextResponse.json({ students }, {
       headers: {
@@ -59,18 +48,9 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Exam roster lookup failed:', error);
-    try {
-      const students = searchExamRosterFallback(query);
-      return NextResponse.json({ students }, {
-        headers: {
-          'Cache-Control': 'no-store, max-age=0',
-          'X-Content-Type-Options': 'nosniff',
-          'X-Roster-Source': 'workbook-fallback',
-        },
-      });
-    } catch (fallbackError) {
-      console.error('Exam roster fallback failed:', fallbackError);
-    }
-    return NextResponse.json({ error: 'Lookup unavailable.' }, { status: 503 });
+    return NextResponse.json({ error: 'Lookup unavailable.' }, {
+      status: 503,
+      headers: { 'Cache-Control': 'no-store, max-age=0' },
+    });
   }
 }

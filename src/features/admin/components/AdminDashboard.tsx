@@ -2,7 +2,7 @@
 // src/features/admin/components/AdminDashboard.tsx
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { LogOut, Users, BookOpen, LayoutDashboard, Route, UsersRound, CheckCircle2, Hourglass, ClipboardList } from 'lucide-react';
+import { LogOut, Users, BookOpen, LayoutDashboard, Route, UsersRound, CheckCircle2, Hourglass } from 'lucide-react';
 import type { AdminStats } from '../types';
 import { PATH_COLORS } from '@/features/student/config/paths';
 import type { Branch, StudyPath } from '@/features/student/types/student.types';
@@ -39,10 +39,6 @@ export const AdminDashboard = ({ stats, locale }: Props) => {
         <div className="flex items-center gap-2">
           <Link href={`/${locale}/teacher-login/admin/students`} className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm font-semibold transition-colors">
             {t('students')}
-          </Link>
-          <Link href={`/${locale}/teacher-login/admin/exam-roster`} className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm font-semibold transition-colors">
-            <ClipboardList className="w-4 h-4 shrink-0" />
-            <span>{t('rosterImport')}</span>
           </Link>
           <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm font-semibold transition-colors">
             <LogOut className="w-4 h-4" />
